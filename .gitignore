@@ -31,3 +31,6 @@ venv/
 
 # Local integration test configuration
 compose.test.yaml
+
+# Legacy Python cache directory
+pycache/
