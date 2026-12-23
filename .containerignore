@@ -1,0 +1,16 @@
+**
+!pg-airman-mcp/
+!pg-airman-mcp/pyproject.toml
+!pg-airman-mcp/uv.lock
+!pg-airman-mcp/README.md
+!pg-airman-mcp/LICENSE
+!pg-airman-mcp/src/
+!pg-airman-mcp/src/**
+!infrastructure/
+!infrastructure/postgres-mcp/
+!infrastructure/postgres-mcp/docker-entrypoint.sh
+**/.git
+**/.env
+**/.env.*
+**/__pycache__/
+**/.DS_Store

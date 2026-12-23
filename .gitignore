@@ -28,3 +28,6 @@ venv/
 
 # Logs
 *.log
+
+# Local integration test configuration
+compose.test.yaml

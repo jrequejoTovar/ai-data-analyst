@@ -1,0 +1,3 @@
+[submodule "pg-airman-mcp"]
+	path = pg-airman-mcp
+	url = https://github.com/EnterpriseDB/pg-airman-mcp.git
