@@ -1,0 +1,30 @@
+
+# Environment configuration
+.env
+.env.*
+!.env.example
+
+# SSH keys and certificates
+oPUxDKzjp9vjcuA9
+oPUxDKzjp9vjcuA9.pub
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+
+# macOS
+.DS_Store
+
+# IDE
+.vscode/
+.idea/
+
+# Logs
+*.log
