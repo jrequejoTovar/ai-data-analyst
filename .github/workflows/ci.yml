@@ -1,0 +1,59 @@
+name: Regression tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  python-tests:
+    name: Python regression tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: app/requirements.lock.txt
+
+      - name: Install dependencies
+        run: |
+          python -m pip install -r app/requirements.lock.txt
+          python -m pip check
+
+      - name: Run Python regression tests
+        env:
+          PYTHONPATH: app
+        run: |
+          python -m unittest discover \
+            -s app/test \
+            -p "test_regression.py" \
+            -v
+
+  javascript-tests:
+    name: JavaScript regression tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Run JavaScript regression tests
+        run: node --test app/test/test_charts.cjs
