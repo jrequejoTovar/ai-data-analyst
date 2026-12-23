@@ -197,12 +197,8 @@ function handleEvent(turn, event) {
      */
 
     if (event.type === "result") {
-
-        renderFinal(
-            turn,
-            event.result
-        );
-
+        // The caller renders the final result once
+        // API.analyze() has completed.
         return;
     }
 
@@ -212,6 +208,23 @@ function handleEvent(turn, event) {
      */
 
     if (event.type === "strategy") {
+
+        const mode = String(
+            event.strategy?.selected || ""
+        ).toUpperCase();
+
+        turn.dataset.analysisMode = mode;
+
+        const workspaceTitle =
+            turn.querySelector(".investigation-title");
+
+        if (workspaceTitle) {
+            workspaceTitle.textContent =
+                mode === "INVESTIGATE"
+                    ? "Investigation in progress"
+                    : "Analysis in progress";
+        }
+
 
         updateActivityHeader(
             turn,
@@ -740,106 +753,19 @@ function buildEvidenceSummary(rows, event) {
     }
 
 
-    const metric =
-        chooseSummaryMetric(
-            rows
-        );
+    const spec = inferProgressiveChartSpec(rows);
 
-
-    const dimension =
-        columns.find(
-            column =>
-                column !== metric
-        );
-    console.log("PROGRESSIVE TITLE DEBUG:", {
-        dimension,
-        metric,
-        metricType: typeof metric,
-        dimensionType: typeof dimension
-    });
-
-    if (dimension && metric) {
-
-    const metricName =
-        typeof metric === "string"
-            ? metric
-            : Object.keys(metric).find(
-                key =>
-                    key !== dimension &&
-                    rows.some(
-                        row =>
-                            row[key] !== null &&
-                            row[key] !== undefined &&
-                            row[key] !== "" &&
-                            Number.isFinite(Number(row[key]))
-                    )
-            );
-
-    return {
-        title:
-            `${humanizeLabel(metricName || "Value")} by ${humanizeLabel(dimension)}`,
-
-        description:
-            `${rows.length} groups compared.`
-    };
-}
-
-
-    return {
-        title:
-            "Evidence collected",
-
-        description:
-            `${rows.length} rows returned.`
-    };
-}
-
-
-/* =========================================================
-   CHOOSE SUMMARY METRIC
-========================================================= */
-
-function chooseSummaryMetric(rows) {
-
-    if (
-        typeof chooseProgressiveMetric ===
-        "function"
-    ) {
-
-        try {
-
-            const metric =
-                chooseProgressiveMetric(
-                    rows
-                );
-
-            if (metric) {
-                return metric;
-            }
-
-        } catch (error) {
-
-            console.warn(
-                "Progressive metric selection failed:",
-                error
-            );
-        }
+    if (spec) {
+        return {
+            title: spec.title,
+            description: `${rows.length} rows compared.`
+        };
     }
 
-
-    const first =
-        rows[0] || {};
-
-
-    const columns =
-        Object.keys(first);
-
-
-    return columns.find(column =>
-        isNumericValue(
-            first[column]
-        )
-    );
+    return {
+        title: "Evidence collected",
+        description: `${rows.length} rows returned.`
+    };
 }
 
 
@@ -963,6 +889,14 @@ function buildEvidencePreview(rows) {
 
 function renderFinal(turn, result) {
 
+    const isInvestigation = String(
+        result?.mode ||
+        result?.strategy?.selected ||
+        turn.dataset.analysisMode ||
+        ""
+    ).toUpperCase() === "INVESTIGATE";
+
+
     const finalAnswer =
         turn.querySelector(".final-answer");
 
@@ -1042,7 +976,7 @@ function renderFinal(turn, result) {
 
 
         if (
-            result?.mode === "INVESTIGATE"
+            isInvestigation
         ) {
 
             renderInsightSection(
@@ -1159,7 +1093,9 @@ function renderFinal(turn, result) {
     if (activityMessage) {
 
         activityMessage.textContent =
-            "The agent has completed the investigation and synthesized the available evidence.";
+            isInvestigation
+                ? "The agent has completed the investigation and synthesized the available evidence."
+                : "The agent has completed the analysis and synthesized the available evidence.";
     }
 
 
@@ -1274,7 +1210,9 @@ function renderFinal(turn, result) {
     if (investigationTitle) {
 
         investigationTitle.textContent =
-            "Investigation completed";
+            isInvestigation
+                ? "Investigation completed"
+                : "Analysis completed";
     }
 
 

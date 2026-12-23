@@ -1,5 +1,53 @@
 const activeCharts = new Set();
 
+function detectCategoryGrouping(rows, xField, yField) {
+    if (!Array.isArray(rows) || rows.length < 2) {
+        return null;
+    }
+
+    const isCategory = value =>
+        typeof value === "boolean" ||
+        (typeof value === "string" &&
+         value.trim() !== "" &&
+         !isFiniteNumber(value));
+
+    const categories = rows.map(row => row[xField]);
+
+    if (new Set(categories).size === rows.length) {
+        return null;
+    }
+
+    const candidates = Object.keys(rows[0]).filter(field =>
+        field !== xField &&
+        field !== yField &&
+        rows.every(row => isCategory(row[field]))
+    );
+
+    const validGroups = [];
+
+    for (const field of candidates) {
+        const groups = new Set(rows.map(row => row[field]));
+
+        if (groups.size < 2 || groups.size > 10) {
+            continue;
+        }
+
+        const combinations = new Set(
+            rows.map(row =>
+                JSON.stringify([row[xField], row[field]])
+            )
+        );
+
+        if (combinations.size === rows.length) {
+            validGroups.push(field);
+        }
+    }
+
+    // Do not guess when several grouping fields are possible.
+    return validGroups.length === 1 ? validGroups[0] : null;
+}
+
+
 function normalizeChartSpec(spec, rows) {
     const normalized = { ...spec };
 
@@ -36,6 +84,21 @@ function normalizeChartSpec(spec, rows) {
         ];
     }
 
+    const group = detectCategoryGrouping(
+        rows,
+        normalized.x,
+        normalized.y
+    );
+
+    delete normalized.group;
+
+    if (group) {
+        normalized.group = group;
+        normalized.title =
+            `${humanize(normalized.y)} by ` +
+            `${humanize(normalized.x)} and ${humanize(group)}`;
+    }
+
     return normalized;
 }
 
@@ -60,7 +123,25 @@ function renderVisualizationsInto(container, specs, evidence) {
             data
         };
     })
-    .filter(item => item.data.length);
+    .filter(({spec, data}) => {
+        if (!data.length) return false;
+
+        if (["bar", "line", "pie", "combo"].includes(spec.type)) {
+            const categories = data.map(row => row[spec.x]);
+
+            const repeated =
+                new Set(categories).size !== data.length;
+
+            if (repeated) {
+                return spec.type === "bar" &&
+                    Boolean(
+                        detectCategoryGrouping(data, spec.x, spec.y)
+                    );
+            }
+        }
+
+        return true;
+    });
 
     container.classList.toggle(
         "single-chart",
@@ -239,6 +320,11 @@ function buildChartConfig(
     spec,
     sourceRows
 ) {
+    spec = normalizeChartSpec(spec, sourceRows);
+
+    if (spec.type === "bar" && spec.group) {
+        return buildGroupedBarConfig(spec, sourceRows);
+    }
 
     const rows =
         prepareRows(
@@ -301,6 +387,19 @@ function prepareRows(
 }
 
 
+function isPercentageMetric(field) {
+    return /(^|_)(percent|percentage|pct)($|_)/i
+        .test(String(field || ""));
+}
+
+
+function formatMetricValue(value, field) {
+    return isPercentageMetric(field)
+        ? `${value}%`
+        : String(value);
+}
+
+
 function buildCartesianConfig(
     spec,
     rows
@@ -322,6 +421,32 @@ function buildCartesianConfig(
 
     const isBar =
         spec.type === "bar";
+
+    const isHorizontal =
+        isBar && labels.length >= 6;
+
+    const valueAxis =
+        isHorizontal ? "x" : "y";
+
+    const scales = {
+        x: axisX(),
+        y: axisY()
+    };
+
+    if (isHorizontal) {
+        scales.x.beginAtZero = true;
+        scales.y.beginAtZero = false;
+    }
+
+    if (isPercentageMetric(spec.y)) {
+        scales[valueAxis].ticks.callback =
+            value => formatMetricValue(value, spec.y);
+
+        scales[valueAxis].title = {
+            display: true,
+            text: "%"
+        };
+    }
 
     return {
         type:
@@ -374,10 +499,9 @@ function buildCartesianConfig(
                      * horizontal bars.
                      */
                     indexAxis:
-                        isBar &&
-                        labels.length >= 6
-                            ? "y"
-                            : "x"
+                        isHorizontal ? "y" : "x",
+
+                    scales
                 }
             )
     };
@@ -948,6 +1072,10 @@ function inferProgressiveChartSpec(
     title = "Evidence"
 ) {
 
+    if (!Array.isArray(rows) || rows.length < 2) {
+        return null;
+    }
+
     title = normalizeChartTitle(title, "Evidence");
     const fields =
         Object.keys(
@@ -1004,7 +1132,8 @@ function inferProgressiveChartSpec(
         fields.find(
             field =>
                 looksLikeDateField(
-                    field
+                    field,
+                    rows
                 ) &&
                 rows.some(
                     row =>
@@ -1040,7 +1169,9 @@ function inferProgressiveChartSpec(
 
     const metricField =
         chooseProgressiveMetric(
-            numericFields
+            numericFields.filter(
+                field => field !== categoryField
+            )
         );
 
 
@@ -1052,21 +1183,40 @@ function inferProgressiveChartSpec(
         categoryField &&
         metricField
     ) {
+        const categories = rows.map(
+            row => row[categoryField]
+        );
 
-        return {
-            type:
-                dateField
-                    ? "line"
-                    : "bar",
+        const hasRepeatedCategories =
+            new Set(categories).size !== rows.length;
 
-            title,
+        const group = detectCategoryGrouping(
+            rows,
+            categoryField,
+            metricField
+        );
 
-            x:
-                categoryField,
+        // Do not silently discard a dimension.
+        // Keep the evidence table when the chart is ambiguous.
+        if (hasRepeatedCategories && !group) {
+            return null;
+        }
 
-            y:
-                metricField
+        const spec = {
+            type: dateField && !group ? "line" : "bar",
+
+            title: `${humanize(metricField)} by ${humanize(categoryField)}`,
+
+            x: categoryField,
+            y: metricField
         };
+
+        if (group) {
+            spec.group = group;
+            spec.title += ` and ${humanize(group)}`;
+        }
+
+        return spec;
     }
 
 
@@ -1085,7 +1235,7 @@ function inferProgressiveChartSpec(
         return {
             type: "scatter",
 
-            title,
+            title: `${humanize(numericFields[1])} vs ${humanize(numericFields[0])}`,
 
             x:
                 numericFields[0],
@@ -1128,26 +1278,13 @@ function chooseProgressiveMetric(
      */
 
     const priorities = [
-
-        /attrition.*(rate|percent|percentage)/i,
-
-        /(rate|percent|percentage).*attrition/i,
-
-        /percentage/i,
-
-        /percent/i,
-
+        /percentage|percent|pct/i,
         /rate/i,
-
         /ratio/i,
-
         /average|avg|mean/i,
-
         /median/i,
-
-        /left|leaver|attrition/i,
-
-        /count|total|employees/i
+        /sum|amount|revenue/i,
+        /count|total/i
     ];
 
 
@@ -1185,16 +1322,45 @@ function chooseProgressiveMetric(
 // TYPE HELPERS
 // ============================================================
 
-function looksLikeDateField(
-    field
-) {
+function looksLikeDateField(field, rows = []) {
+    const name = String(field || "");
 
-    return /(^|_)(date|day|week|month|quarter|year|time)($|_)/i
-        .test(
-            String(
-                field || ""
-            )
+    const temporalName =
+        /(^|_)(date|day|week|month|quarter|year|time|timestamp)($|_)/i;
+
+    if (!temporalName.test(name)) {
+        return false;
+    }
+
+    const values = rows
+        .map(row => row[field])
+        .filter(value =>
+            value !== null &&
+            value !== undefined &&
+            value !== ""
         );
+
+    if (!values.length) {
+        return false;
+    }
+
+    return values.every(value => {
+        const text = String(value).trim();
+
+        if (/^\d{4}-\d{2}(-\d{2})?$/.test(text)) {
+            return Number.isFinite(Date.parse(text));
+        }
+
+        if (/^\d{4}-\d{2}-\d{2}T/.test(text)) {
+            return Number.isFinite(Date.parse(text));
+        }
+
+        if (/^year$/i.test(name)) {
+            return /^\d{4}$/.test(text);
+        }
+
+        return false;
+    });
 }
 
 
@@ -1230,4 +1396,90 @@ function normalizeChartTitle(value, fallback = "Visualization") {
     }
 
     return fallback;
+}
+
+function buildGroupedBarConfig(spec, rows) {
+    const labels = [
+        ...new Set(rows.map(row => row[spec.x]))
+    ];
+
+    const groups = [
+        ...new Set(rows.map(row => row[spec.group]))
+    ].sort((a, b) => String(a).localeCompare(String(b)));
+
+    const colors = categoryColors(groups.length);
+
+    const lookup = new Map(
+        rows.map(row => [
+            JSON.stringify([row[spec.x], row[spec.group]]),
+            row[spec.y]
+        ])
+    );
+
+    const datasets = groups.map((group, index) => ({
+        label: String(group),
+
+        data: labels.map(label => {
+            const key = JSON.stringify([label, group]);
+            const value = lookup.get(key);
+
+            if (
+                value === null ||
+                value === undefined ||
+                value === "" ||
+                !isFiniteNumber(value)
+            ) {
+                return null;
+            }
+
+            return numberValue(value);
+        }),
+
+        backgroundColor: colors[index],
+        borderRadius: 5,
+        borderWidth: 0
+    }));
+
+    const isHorizontal = labels.length >= 6;
+    const valueAxis = isHorizontal ? "x" : "y";
+
+    const scales = {
+        x: axisX(),
+        y: axisY()
+    };
+
+    if (isHorizontal) {
+        scales.x.beginAtZero = true;
+        scales.y.beginAtZero = false;
+    }
+
+    if (isPercentageMetric(spec.y)) {
+        scales[valueAxis].ticks.callback =
+            value => formatMetricValue(value, spec.y);
+
+        scales[valueAxis].title = {
+            display: true,
+            text: "%"
+        };
+    }
+
+    const options = commonOptions(spec, {
+        indexAxis: isHorizontal ? "y" : "x",
+        scales
+    });
+
+    options.plugins.legend.display = true;
+    options.plugins.legend.title = {
+        display: true,
+        text: humanize(spec.group)
+    };
+
+    return {
+        type: "bar",
+        data: {
+            labels: labels.map(String),
+            datasets
+        },
+        options
+    };
 }

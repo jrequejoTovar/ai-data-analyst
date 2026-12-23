@@ -877,7 +877,26 @@ class DataAnalystAgent:
         messages = [
             {
                 "role": "system",
-                "content": STRUCTURED_SYNTHESIS_PROMPT,
+                "content": STRUCTURED_SYNTHESIS_PROMPT + """
+
+NUMERICAL GROUNDING RULES:
+
+Report numerical findings using values explicitly present
+in the application-controlled evidence ledger.
+
+Do not independently calculate percentages, ratios, averages,
+totals, differences or growth rates from raw observations.
+
+Do not change the scale or units of numerical evidence.
+
+If a required derived metric is absent, describe the available
+evidence and explicitly acknowledge the missing calculation.
+
+Distinguish statistical association from demonstrated causation.
+
+Visualization titles must describe the actual metric being
+plotted. Do not label raw counts as rates or percentages.
+""",
             },
             {
                 "role": "user",
@@ -1180,6 +1199,27 @@ Response to repair:
             + "\n\n"
             + ADDITIONAL_INVESTIGATION_RULES
             + """
+        NUMERICAL EVIDENCE DISCIPLINE
+
+        Compute derived analytical metrics in the data engine.
+
+        When comparing the frequency of an outcome across groups,
+        return the numerator, denominator and calculated rate
+        in the same SQL result whenever possible.
+
+        Use explicit aliases for calculated percentages,
+        such as outcome_rate_percent.
+
+        Percentage columns must contain values expressed on
+        the percentage scale, not fractional proportions.
+
+        Protect divisions against zero denominators.
+
+        Do not leave percentage, ratio, average or growth-rate
+        calculations to the final language-model synthesis.
+
+        These rules apply to every connected data source.
+
         ANALYTICAL QUERY DISCIPLINE
         Each analytical SQL query should normally answer ONE coherent
         analytical question.
@@ -1370,6 +1410,19 @@ provide a concise evidence summary for the evaluator.
                     If several independent pieces of evidence already reveal meaningful
                     differences, the investigation may be SUFFICIENT even though additional
                     variables could theoretically be explored.
+
+                    NUMERICAL SUFFICIENCY:
+
+                    If a material conclusion requires a derived metric,
+                    check whether that metric is explicitly present
+                    in the actual evidence ledger.
+
+                    Raw counts alone are insufficient when the
+                    conclusion requires comparing normalized rates
+                    across groups of different sizes.
+
+                    Request a targeted SQL query to calculate missing
+                    derived metrics when they are material to the answer.
 
                     MANDATORY ANALYTICAL EVIDENCE RULES:
 

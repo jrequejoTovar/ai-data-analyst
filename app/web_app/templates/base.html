@@ -39,14 +39,27 @@
     </div>
 
     <nav>
-        <a class="active" href="{{ url_for('analyst') }}">Analyst</a>
-        <a href="{{ url_for('admin') }}">Admin</a>
+        <a
+            class="{{ 'active' if request.endpoint in ['index', 'analyst'] else '' }}"
+            href="{{ url_for('analyst') }}"
+        >Analyst</a>
+        <a
+            class="{{ 'active' if request.endpoint == 'admin' else '' }}"
+            href="{{ url_for('admin') }}"
+        >Admin</a>
     </nav>
 
-    <span class="local-status"><i></i> Local AI</span>
+    <span class="local-status">
+        <span id="active-source"
+              aria-live="polite"
+              title="Currently selected MCP data source">Loading source...</span>
+        <span class="source-separator">·</span>
+        <i></i> Local AI
+    </span>
 </header>
 
 {% block content %}{% endblock %}
+<script src="{{ url_for('static', filename='js/source-status.js') }}"></script>
 {% block scripts %}{% endblock %}
 </body>
 </html>

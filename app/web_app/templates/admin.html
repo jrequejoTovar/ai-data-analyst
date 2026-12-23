@@ -134,6 +134,7 @@ document.addEventListener("DOMContentLoaded", async function () {
                 }
 
             } finally {
+                await SourceStatus.refresh();
                 radios.forEach(r => r.disabled = false);
             }
         });

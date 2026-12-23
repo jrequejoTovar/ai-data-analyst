@@ -68,3 +68,18 @@
     text-decoration: none;
     color: inherit;
 }
+
+/* Active MCP source indicator */
+.local-status {
+    white-space: nowrap;
+}
+
+#active-source {
+    color: var(--ink);
+    font-weight: 600;
+}
+
+.source-separator {
+    margin: 0 7px;
+    color: var(--muted);
+}
