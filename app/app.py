@@ -1,4 +1,5 @@
 import asyncio
+import os
 import json
 import queue
 import threading
@@ -6,6 +7,7 @@ import threading
 from flask import Flask, Response, jsonify, render_template, request, stream_with_context
 
 from agents import DataAnalystAgent, RouterAgent
+from mcp_client import MCP_SERVERS
 
 
 app = Flask(
@@ -33,7 +35,10 @@ def analyst():
 
 @app.get("/admin")
 def admin():
-    return render_template("admin.html")
+    return render_template(
+        "admin.html",
+        mcp_servers=MCP_SERVERS,
+    )
 
 
 @app.get("/api/admin/source")
@@ -178,6 +183,6 @@ if __name__ == "__main__":
     app.run(
         host="127.0.0.1",
         port=5002,
-        debug=True,
+        debug=os.getenv("FLASK_DEBUG", "0") == "1",
         threaded=True,
     )

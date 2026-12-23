@@ -17,7 +17,7 @@ import asyncio
 import json
 import re
 import time
-from mcp_client import MCPClient
+from mcp_client import MCPClient, SUPERSET_DATABASE_ID
 from ollama_client import OllamaClient
 from prompts_store import (
     ANALYST_SYSTEM_PROMPT,
@@ -117,7 +117,7 @@ class RouterAgent:
             data = json.loads(text)
         except json.JSONDecodeError:
             match = re.search(
-                r"**\\{**.***\\}**",
+                r"\{.*\}",
                 text,
                 flags=re.DOTALL,
             )
@@ -191,7 +191,7 @@ class DataAnalystAgent:
                     "function": {
                         "name": tool.name,
                         "description": tool_description,
-                        "parameters": tool.inputSchema,
+                        "parameters": tool.input_schema,
                     },
                 }
             )
@@ -215,7 +215,7 @@ class DataAnalystAgent:
             tool("get_dataset_info", "Get dataset columns and metadata by numeric dataset ID.", {
                 "identifier": {"type": "integer", "minimum": 1},
             }, ["identifier"]),
-            tool("execute_sql", "Run a single read-only SELECT on Superset database ID 2. "
+            tool("execute_sql", f"Run a single read-only SELECT on Superset database ID {SUPERSET_DATABASE_ID}. "
                  "Use discovered dataset/table and column names; maximum 1000 rows.", {
                 "sql": {"type": "string"},
                 "limit": {"type": "integer", "minimum": 1, "maximum": 1000},
@@ -273,7 +273,7 @@ class DataAnalystAgent:
             if tool_name == "execute_sql":
                 if set(request) - {"sql", "limit"}:
                     raise ValueError("Unsupported Superset SQL arguments")
-                request = {"database_id": 2, **request}
+                request = {"database_id": SUPERSET_DATABASE_ID, **request}
             result = await self.mcp.call_tool("call_tool", {
                 "name": tool_name, "arguments": {"request": request},
             })
@@ -282,7 +282,7 @@ class DataAnalystAgent:
                 tool_name,
                 arguments,
             )
-        if getattr(result, "isError", False):
+        if result.is_error:
             raise RuntimeError(self._serialize_mcp_tool_result(result))
         if self.source == "superset":
             payload = self._serialize_mcp_tool_result(result)
@@ -1199,11 +1199,11 @@ Response to repair:
         """
         )
         if self.source == "superset":
-            investigation_prompt += """
+            investigation_prompt += f"""
             SUPERSET SOURCE AND PHYSICAL SCHEMA VALIDATION
 
             You are connected to Apache Superset through MCP.
-            The application fixes SQL database ID 2.
+            The application fixes SQL database ID {SUPERSET_DATABASE_ID}.
 
             IMPORTANT:
             Superset dataset metadata may include virtual or calculated

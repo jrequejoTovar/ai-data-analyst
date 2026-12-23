@@ -11,20 +11,20 @@ import os
 from pathlib import Path
 from dotenv import load_dotenv
 
-load_dotenv(Path(__file__).resolve().parent.parent / ".env")
+load_dotenv(Path(__file__).resolve().parents[2] / ".env")
 
 
 
 MCP_URL = os.getenv(
     "SUPERSET_MCP_URL",
-    "http://localhost:8001/mcp"
+    "http://localhost:5008/mcp"
 )
 
 
 async def main():
     async with streamable_http_client(
         MCP_URL
-    ) as (read, write, _):
+    ) as (read, write):
 
         async with ClientSession(read, write) as session:
             await session.initialize()
@@ -47,4 +47,5 @@ async def main():
                             ))
 
 
-asyncio.run(main())
+if __name__ == "__main__":
+    asyncio.run(main())

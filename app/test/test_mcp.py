@@ -4,13 +4,13 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from mcp import ClientSession
-from mcp.client.streamable_http import streamablehttp_client
+from mcp.client.streamable_http import streamable_http_client
 
 import os
 from pathlib import Path
 from dotenv import load_dotenv
 
-load_dotenv(Path(__file__).resolve().parent.parent / ".env")
+load_dotenv(Path(__file__).resolve().parents[2] / ".env")
 
 URL = os.getenv(
     "POSTGRES_MCP_URL",
@@ -20,10 +20,9 @@ URL = os.getenv(
 
 
 async def main():
-    async with streamablehttp_client(URL) as (
+    async with streamable_http_client(URL) as (
         read_stream,
-        write_stream,
-        _
+        write_stream
     ):
         async with ClientSession(read_stream, write_stream) as session:
 

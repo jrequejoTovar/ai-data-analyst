@@ -38,7 +38,12 @@ SUPERSET_READ_TOOLS = {
     "list_charts", "get_database_info", "get_dashboard_info", "execute_sql",
 }
 # Configure explicitly for each deployment; this is the verified Superset database.
-SUPERSET_ALLOWED_DATABASE_IDS = {2}
+SUPERSET_DATABASE_ID = int(os.getenv("SUPERSET_DATABASE_ID", "2"))
+
+if SUPERSET_DATABASE_ID <= 0:
+    raise ValueError("SUPERSET_DATABASE_ID must be a positive integer.")
+
+SUPERSET_ALLOWED_DATABASE_IDS = {SUPERSET_DATABASE_ID}
 
 
 def _validate_read_only_sql(sql):
@@ -67,7 +72,7 @@ def _validate_read_only_sql(sql):
 
 
 def _check_result(result):
-    if getattr(result, "isError", False):
+    if result.is_error:
         raise RuntimeError("MCP tool returned an error: " + " ".join(
             item.text for item in result.content if hasattr(item, "text")
         )[:1000])
@@ -95,7 +100,7 @@ class MCPClient:
 
     async def get_tools(self):
         allowed = POSTGRES_TOOLS if self.source == "postgres" else SUPERSET_TOOLS
-        async with streamable_http_client(self.url) as (read, write, _):
+        async with streamable_http_client(self.url) as (read, write):
             async with ClientSession(read, write) as session:
                 await session.initialize()
                 result = await session.list_tools()
@@ -140,7 +145,7 @@ class MCPClient:
                     "timeout": timeout, "dry_run": False, "force_refresh": False,
                 }}}
 
-        async with streamable_http_client(self.url) as (read, write, _):
+        async with streamable_http_client(self.url) as (read, write):
             async with ClientSession(read, write) as session:
                 await session.initialize()
                 result = await session.call_tool(tool_name, arguments=arguments)

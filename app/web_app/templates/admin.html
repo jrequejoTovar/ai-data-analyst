@@ -13,21 +13,17 @@
       <label style="display:block;border:1px solid #cbd5e1;border-radius:12px;padding:20px;cursor:pointer;">
         <input type="radio" name="mcp_source" value="postgres" checked style="accent-color:#4338ca;">
         <strong style="margin-left:8px;">PostgreSQL</strong>
-        <div style="margin:12px 0 0;color:#64748b;font-size:13px;">Current MCP connection</div>
-        <code style="display:block;margin-top:8px;overflow-wrap:anywhere;font-size:12px;">http://localhost:8001/mcp</code>
+        <div style="margin:12px 0 0;color:#64748b;font-size:13px;">Default data source</div>
+        <code style="display:block;margin-top:8px;overflow-wrap:anywhere;font-size:12px;">{{ mcp_servers['postgres'] }}</code>
       </label>
       <label style="display:block;border:1px solid #cbd5e1;border-radius:12px;padding:20px;cursor:pointer;">
         <input type="radio" name="mcp_source" value="superset" style="accent-color:#4338ca;">
         <strong style="margin-left:8px;">Apache Superset</strong>
-        <div style="margin:12px 0 0;color:#64748b;font-size:13px;">New MCP connection</div>
-        <code style="display:block;margin-top:8px;overflow-wrap:anywhere;font-size:12px;">http://localhost:5008/mcp</code>
+        <div style="margin:12px 0 0;color:#64748b;font-size:13px;">Optional external integration</div>
+        <code style="display:block;margin-top:8px;overflow-wrap:anywhere;font-size:12px;">{{ mcp_servers['superset'] }}</code>
       </label>
     </div>
-    <p id="source-preview" role="status" style="margin:22px 0 0;padding:12px 14px;background:#f8fafc;border-radius:9px;color:#475569;font-size:13px;">Selected for preview: PostgreSQL. The active backend connection remains unchanged.</p>
-  </section>
-  <section style="margin-top:20px;border:1px solid #e2e8f0;border-radius:16px;padding:22px 26px;background:#fff;">
-    <h2 style="font-size:18px;margin:0 0 8px;">Coming next</h2>
-    <p style="color:#64748b;margin:0;">MCP connection test, tool discovery, and saving the active data source. Model, prompts and guardrails will follow in a later iteration.</p>
+    <p id="source-preview" role="status" style="margin:22px 0 0;padding:12px 14px;background:#f8fafc;border-radius:9px;color:#475569;font-size:13px;">Loading MCP configuration...</p>
   </section>
 </main>
 {% endblock %}
